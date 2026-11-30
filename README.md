@@ -1,6 +1,9 @@
 # version-agent
 
 [![CI](https://github.com/nikhil2sharma/version-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/nikhil2sharma/version-agent/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![Claude](https://img.shields.io/badge/Claude-web%20search%20tool-d97757)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 Give it a CSV of tools and the versions you run, and it tells you which ones
 are out of date. Claude looks up each tool's latest stable release with web
@@ -36,6 +39,19 @@ The report adds two columns, `latest_version` and `status`:
 
 ## How it works
 
+```mermaid
+flowchart LR
+  A[(input CSV<br/>name, version, url)] --> B[one request per row]
+  B --> C[Claude + web search tool<br/>check url first]
+  C -- pause_turn --> C
+  C --> D[parse version<br/>packaging.version]
+  D --> E{compare with<br/>current version}
+  E --> F[(report CSV<br/>latest_version, status)]
+  C -- lookup failed --> G[UNKNOWN<br/>run continues]
+  G --> F
+```
+
+
 - Each row becomes one question to Claude with the server-side web search tool
   enabled. If a `url` is given, Claude is told to check it first.
 - Long searches can return `pause_turn`; the request is sent back so the model
@@ -43,6 +59,14 @@ The report adds two columns, `latest_version` and `status`:
 - The reply is parsed for a version number and compared with
   [`packaging.version`](https://packaging.pypa.io/) (so `1.10.0` > `1.9.0`).
 - A failed lookup marks that row `UNKNOWN` and the run continues.
+
+## Design decisions
+
+- **Web search, not a hard-coded registry list.** Tools come from PyPI, GitHub, vendor sites; one search-backed lookup covers all of them.
+- **Real version comparison.** `packaging.version` gets `1.10.0 > 1.9.0` right, which string comparison doesn't.
+- **One bad row never stops the run.** A failed lookup becomes `UNKNOWN`; non-standard strings become `CHECK_MANUALLY` for a human.
+- **Extra columns are kept.** The report is the input plus two columns, so it drops into an existing inventory sheet.
+- **Tests fake the client.** CI makes no API calls and needs no key.
 
 ## Setup
 
